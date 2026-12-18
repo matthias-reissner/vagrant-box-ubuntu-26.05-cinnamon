@@ -1,0 +1,19 @@
+Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu-26.04-cinnamon-wine-dosbox"
+  config.vm.box_check_update = false
+  config.ssh.username = "vagrant"
+  config.vm.network "forwarded_port",
+    guest: 3389,
+    host: 3389,
+    id: "rdp",
+    protocol: "tcp",
+    host_ip: "127.0.0.1",
+    auto_correct: true
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "ubuntu-26.04-cinnamon-wine-dosbox-builder-test"
+    vb.gui = true
+    vb.cpus = 2
+    vb.memory = 4096
+  end
+end

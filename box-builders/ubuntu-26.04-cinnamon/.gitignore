@@ -1,0 +1,7 @@
+.packer_cache/
+.vagrant/
+output/
+output-virtualbox/
+packer/http/user-data
+packer_cache/
+*.box

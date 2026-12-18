@@ -1,0 +1,35 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  source:
+    id: ubuntu-server-minimal
+  identity:
+    hostname: ubuntu-26-04-cinnamon-wine-dosbox-x
+    username: vagrant
+    password: "$6$openstack$iR5aQhCb7OqouAcU1/gaUXblvR77mQFfKQKk4m/2kwUSCYDRsuWzNb1sXW1Cwt.xQCceMqMgsMCFE73zhk5XP."
+  ssh:
+    install-server: false
+    allow-pw: false
+  storage:
+    layout:
+      name: direct
+  packages:
+    - sudo
+  late-commands:
+    - |
+      curtin in-target --target=/target -- sh -c '
+        apt-get -o DPkg::Lock::Timeout=1800 install -y --no-install-recommends openssh-server
+        install -d -m 0700 -o vagrant -g vagrant /home/vagrant/.ssh
+        printf "%s\n" \
+          "__PACKER_SSH_PUBLIC_KEY__" \
+          "__VAGRANT_ED25519_PUBLIC_KEY__" \
+          "__VAGRANT_RSA_PUBLIC_KEY__" \
+          > /home/vagrant/.ssh/authorized_keys
+        chown vagrant:vagrant /home/vagrant/.ssh/authorized_keys
+        chmod 0600 /home/vagrant/.ssh/authorized_keys
+        printf "%s\n" "vagrant ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-vagrant
+        chmod 0440 /etc/sudoers.d/90-vagrant
+      '

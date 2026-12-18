@@ -1,0 +1,157 @@
+# Ubuntu 26.04 Cinnamon, Wine, and DOSBox-X Vagrant Box
+
+This independent builder is based on the `ubuntu-26.04-cinnamon` builder. It
+creates a compact Cinnamon desktop box with Chromium, xrdp, Wine, and DOSBox-X.
+The box alias, guest hostname, and output artifact are named
+`ubuntu-26.04-cinnamon-wine-dosbox-x`.
+
+The source files were copied without the source builder's VM state, Packer
+cache, or built box. The build uses Ubuntu 26.04.1 LTS Server and installs
+packages without recommended extras.
+
+## Included software
+
+- Ubuntu 26.04.1 LTS Server with `cinnamon-core`, LightDM, and the graphical
+  boot target.
+- Chromium and `chromium-ffmpeg` snaps.
+- xrdp, sesman, and xorgxrdp enabled at boot; guest TCP port 3389 is forwarded
+  to localhost on the host.
+- Wine (`wine`, `wine64`, `fonts-wine`) and `winetricks`.
+- DOSBox-X from Ubuntu packages.
+- SSH, the `vagrant` user, and VirtualBox Guest Additions.
+
+The base image includes the 64-bit Wine runtime only to keep the image smaller.
+For 32-bit Windows applications, add i386 support and the 32-bit Wine runtime
+inside the guest when needed:
+
+```bash
+sudo dpkg --add-architecture i386
+sudo apt update
+sudo apt install wine wine64 wine32 libwine libwine:i386 fonts-wine winetricks
+```
+
+Neuere WineHQ-Pakete ab Wine 9/10 verwenden oft bereits den WoW64-Modus, mit
+dem 32-Bit-Apps auch in 64-Bit-Präfixen laufen können. Für maximale
+Kompatibilität mit älterer Software sind getrennte Präfixe jedoch weiterhin
+der zuverlässige Weg.
+
+For applications that require strict 32-bit and 64-bit separation, use two
+different Wine prefixes. Each prefix must not exist before its first `wineboot`:
+
+```bash
+# Create the 32-bit prefix
+WINEPREFIX="$HOME/.wine32" WINEARCH=win32 wineboot
+
+# Create the 64-bit prefix
+WINEPREFIX="$HOME/.wine64" WINEARCH=win64 wineboot
+
+# Run apps in their matching prefixes
+WINEPREFIX="$HOME/.wine32" wine /path/to/app32.exe
+WINEPREFIX="$HOME/.wine64" wine /path/to/app64.exe
+```
+
+For shorter commands, add these aliases to `~/.bashrc`:
+
+```bash
+alias wine32='WINEPREFIX="$HOME/.wine32" WINEARCH=win32 wine'
+alias wine64='WINEPREFIX="$HOME/.wine64" WINEARCH=win64 wine'
+```
+
+Reload the shell configuration with `source ~/.bashrc`, then use `wine32 app.exe`
+or `wine64 app.exe`. Bottles (via Flatpak) is an alternative graphical tool for
+managing separate prefixes.
+
+Wine Mono and Gecko are not preloaded; Wine can offer them when an application
+needs .NET or embedded HTML support. Install application-specific components
+with `winetricks` only when needed rather than caching them in the base image.
+
+Start DOSBox-X with `dosbox-x`. Its configuration and mounting options are
+available from the DOSBox-X menu and command prompt.
+
+## Keeping the image small and fast
+
+- Apt installs use `--no-install-recommends`.
+- The optional i386 Wine runtime and unrelated development tools are omitted.
+- Wine prefixes and application-specific runtimes are created on demand.
+- Build-only compiler, DKMS, kernel headers, and Perl used for VirtualBox Guest
+  Additions are purged after module installation.
+- Apt, Snap, and temporary build caches are removed before packaging.
+- Wine and DOSBox-X run on demand and add no always-on background service.
+
+## Build
+
+Requirements: Windows 10/11 (64-bit), VirtualBox, Vagrant, Packer, Windows
+OpenSSH Client (`ssh-keygen`), and internet access.
+
+From this directory, run:
+
+```powershell
+.\create-box.bat
+```
+
+The script initializes Packer, checks formatting and configuration, builds
+`output\ubuntu-26.04-cinnamon-wine-dosbox-x.box`, and registers it locally as
+`ubuntu-26.04-cinnamon-wine-dosbox-x`.
+
+The Packer build VM uses 2 CPUs, 2 GiB RAM, and a dynamic 20 GB disk. A temporary
+Ed25519 SSH key is created for the build and removed afterward. SSH password
+authentication is disabled. Stop any running VM that uses this box before
+replacing its registered image; VirtualBox may keep the existing box disk
+locked.
+
+## Test and connect
+
+The included `Vagrantfile` starts a local test VM with 2 CPUs and 4 GiB RAM:
+
+```powershell
+vagrant up --provider virtualbox
+vagrant ssh
+vagrant halt
+```
+
+RDP is forwarded from host `127.0.0.1:3389` to guest TCP port 3389. Connect to
+`localhost:3389`. This localhost-only binding avoids exposing the default
+`vagrant`/`vagrant` desktop password to the network. Change the guest password
+before enabling LAN access, then bind the forwarded port to an appropriate
+host interface and allow the selected port in the host firewall.
+
+The default desktop password is `vagrant`; change it before using the VM beyond
+local testing.
+
+## Use in another project
+
+```ruby
+Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu-26.04-cinnamon-wine-dosbox-x"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.cpus = 2
+    vb.memory = 4096
+  end
+
+  config.vm.network "forwarded_port",
+    guest: 3389,
+    host: 3389,
+    id: "rdp",
+    protocol: "tcp",
+    host_ip: "127.0.0.1",
+    auto_correct: true
+end
+```
+
+To register the generated box manually:
+
+```powershell
+vagrant box add --name ubuntu-26.04-cinnamon-wine-dosbox-x .\output\ubuntu-26.04-cinnamon-wine-dosbox-x.box
+```
+
+## Build status
+
+The box was built and registered locally as
+`ubuntu-26.04-cinnamon-wine-dosbox-x` (VirtualBox, version `0`). The artifact
+is 3,279,776,405 bytes (about 3.05 GiB); the build took about 1 hour 58 minutes.
+
+A fresh VM booted successfully. Verification confirmed Wine 10.0, `winetricks`,
+DOSBox-X 2026.01.02, and xrdp enabled and active on TCP port 3389. The 32-bit
+Wine runtime remains optional and is documented above to keep the base image
+smaller.

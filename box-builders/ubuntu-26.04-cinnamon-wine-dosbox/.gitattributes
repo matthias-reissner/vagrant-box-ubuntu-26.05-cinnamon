@@ -1,0 +1,7 @@
+*.bat text eol=crlf
+*.md text eol=lf
+*.pkr.hcl text eol=lf
+Vagrantfile text eol=lf
+packer/http/meta-data text eol=lf
+packer/http/user-data.tmpl text eol=lf
+packer/scripts/*.sh text eol=lf
